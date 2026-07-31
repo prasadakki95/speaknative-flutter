@@ -1,0 +1,45 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create .env for build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          cat > .env << EOF
+          SUPABASE_URL=${SUPABASE_URL:-https://your-project-ref.supabase.co}
+          SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-your-anon-key}
+          API_BASE_URL=${API_BASE_URL:-https://www.speaknative.in}
+          EOF
+          sed -i '' 's/^[[:space:]]*//' .env
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Upload unsigned iOS build
+        uses: actions/upload-artifact@v4
+        with:
+          name: speaknative-ios-unsigned
+          path: build/ios/iphoneos/Runner.app
